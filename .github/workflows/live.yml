@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "55 3 * * 1-5"      # 9:25 AM IST. GitHub may start it 5 to 20 min late; the bot copes.
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Only send a Telegram test message"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -18,7 +23,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - run: python main.py
+      - run: python main.py ${{ github.event.inputs.test == 'true' && '--test' || '' }}
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
