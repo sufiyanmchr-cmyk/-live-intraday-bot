@@ -1,6 +1,7 @@
 """Live 1-minute scanner.   python main.py            -> live loop
                            python main.py --replay   -> run the same engine on the last few days
-                           python main.py --once     -> one cycle (for testing)"""
+                           python main.py --once     -> one cycle (for testing)
+                           python main.py --test     -> send one Telegram test message"""
 import sys, os, csv, time
 import datetime as dt
 from config import *
@@ -82,5 +83,8 @@ def replay():
     print("Only the last few days of 1-minute data exist on the free feed. This is a sanity check, not proof of an edge.")
 
 if __name__ == "__main__":
+    if "--test" in sys.argv:
+        send("✅ Test message from live-intraday-bot. Telegram is working.")
+        sys.exit()
     if "--replay" in sys.argv: replay()
     else: live(once="--once" in sys.argv)
