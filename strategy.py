@@ -25,6 +25,7 @@ class Signal:
     exit_time: str = ""
     net_pnl: float = 0.0
     net_r: float = 0.0
+    skip_beyond: float = 0.0   # do-not-chase price
 
     @property
     def risk(self): return abs(self.entry - self.sl)
@@ -70,7 +71,9 @@ def evaluate(sym, bars, nifty_ret, used_notional=0.0):
     cost_r = round_trip_cost(c, c, qty, side) / (qty * risk)
     if cost_r > MAX_COST_R: return None
     tg = c + RR * risk if side == "LONG" else c - RR * risk
-    return Signal(sym, side, t_last.isoformat(), c, sl, tg, qty, orh, orl, vw, cost_r)
+    sig = Signal(sym, side, t_last.isoformat(), c, sl, tg, qty, orh, orl, vw, cost_r)
+    sig.skip_beyond = c + CHASE_R * risk if side == "LONG" else c - CHASE_R * risk
+    return sig
 
 
 def _close(sig, price, when, status):

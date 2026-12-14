@@ -12,6 +12,12 @@ exit and reports the result **after real costs**, so you build honest live stati
 **Make the repo public.** The job runs about 6 hours a day, which is about 7,900 minutes a month. Public repos
 get this free; private repos get only 2,000 free minutes. Your secrets stay hidden either way.
 
+## What the bot saves each day
+- `signals_log.csv`: every closed alert with its result after costs.
+- `state.json`: today's alerts and open trades, so a restart does not forget them or repeat alerts.
+- `data/YYYY-MM-DD.csv.gz`: the day's 1-minute candles for all stocks. Over months this becomes your own backtest data.
+- `watchdog.yml` messages you at 9:45 AM IST if the scanner did not start or stopped early.
+
 ## Honest limits
 - **Data**: the free yfinance feed is unofficial and can lag several minutes. The bot pauses new signals when
   the feed is more than 3 minutes behind and tells you. For real live data, use a broker feed

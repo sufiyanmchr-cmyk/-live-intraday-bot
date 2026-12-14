@@ -54,3 +54,23 @@ class YFinanceFeed:
 def nifty_change(nifty):
     if nifty is None or nifty.empty: return 0.0
     return float(nifty["Close"].iloc[-1] / nifty["Open"].iloc[0] - 1)
+
+
+def save_day(bars_by_sym, nifty, day, folder=DATA_DIR):
+    """Archive one day of 1-minute candles to data/YYYY-MM-DD.csv.gz. Returns the path or None."""
+    import os
+    frames = []
+    items = list(bars_by_sym.items()) + [("NIFTY", nifty)]
+    for sym, df in items:
+        if df is None or df.empty: continue
+        df = df[[ts.date() == day for ts in df.index]]
+        if df.empty: continue
+        out = df[["Open", "High", "Low", "Close", "Volume"]].copy()
+        out.insert(0, "symbol", sym)
+        out.index.name = "time"
+        frames.append(out)
+    if not frames: return None
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"{day}.csv.gz")
+    pd.concat(frames).to_csv(path, compression="gzip")
+    return path

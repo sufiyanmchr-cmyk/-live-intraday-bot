@@ -2,10 +2,10 @@
                            python main.py --replay   -> run the same engine on the last few days
                            python main.py --once     -> one cycle (for testing)
                            python main.py --test     -> send one Telegram test message"""
-import sys, os, csv, time
+import sys, os, csv, time, traceback
 import datetime as dt
 from config import *
-from data import YFinanceFeed, nifty_change
+from data import YFinanceFeed, nifty_change, save_day
 from strategy import Session, stats
 from notify import send, fmt_signal, fmt_closed
 
@@ -43,28 +43,53 @@ def cycle(feed, ses, warned):
     print(f"{now:%H:%M} lag {lag:.1f}m | stocks {len(bars)} | open {len(ses.open)} | signals today {len(ses.sent)}")
     return warned, True
 
+def archive_day(feed, day):
+    """Save today's full 1-minute candles so we can backtest on months of real data later."""
+    try:
+        bars, nifty = feed.history(UNIVERSE, "1d")
+        path = save_day(bars, nifty, day)
+        print(f"Archived candles to {path}" if path else "No candles to archive.")
+    except Exception as e:
+        print("Archive failed:", e)
+
 def live(once=False):
     now = now_ist()
     if now.weekday() >= 5: print("Weekend."); return
+    if not once and now.time() >= LOOP_END:
+        print("Session already over; nothing to do (stops a re-run from sending a second summary)."); return
     ses, feed, warned = Session.load(now.date()), YFinanceFeed(), False
     if now.time() < LOOP_START:
         wait = (dt.datetime.combine(now.date(), LOOP_START, IST) - now).total_seconds()
         print(f"Waiting {wait / 60:.0f} min for the session"); time.sleep(max(0, wait))
     if not once and not ses.sent and not ses.closed:
         send(f"🤖 Live scanner on. Feed: {feed.name}. Watching {len(UNIVERSE)} stocks every minute.")
-    no_data = 0
-    while True:
-        now = now_ist()
-        if now.time() >= LOOP_END or once and no_data: break
-        warned, got = cycle(feed, ses, warned)
-        no_data = 0 if got else no_data + 1
-        if now.time() > dt.time(9, 40) and no_data >= 5 and not ses.sent:
-            print("No market data (holiday?). Exiting."); return
-        if once: break
-        sleep_to_next_minute()
-    if not once:
-        send("📊 Day summary: " + stats(ses.closed) + (f"\nStill open: {', '.join(s.sym for s in ses.open)}" if ses.open else ""))
-        ses.save()
+    elif not once:
+        send(f"🔄 Scanner restarted. Restored {len(ses.sent)} signals and {len(ses.open)} open trades from earlier today.")
+    no_data = errors = 0
+    try:
+        while True:
+            now = now_ist()
+            if now.time() >= LOOP_END or once and no_data: break
+            try:
+                warned, got = cycle(feed, ses, warned)
+                no_data = 0 if got else no_data + 1
+                errors = 0
+            except Exception as e:                      # one bad fetch must never kill the day
+                errors += 1
+                print(f"{now:%H:%M} cycle error ({errors}): {e}"); traceback.print_exc()
+                if errors == MAX_CONSEC_ERRORS:
+                    send(f"⚠️ Scanner has failed {errors} cycles in a row ({type(e).__name__}). Still retrying every minute.")
+                if once: break
+            if now.time() > dt.time(9, 40) and no_data >= 5 and not ses.sent:
+                print("No market data (holiday?). Exiting."); return
+            if once: break
+            sleep_to_next_minute()
+        if not once:
+            send("📊 Day summary: " + stats(ses.closed) + (f"\nStill open: {', '.join(s.sym for s in ses.open)}" if ses.open else ""))
+            ses.save()
+    finally:
+        if not once and now_ist().time() >= dt.time(15, 0):
+            archive_day(feed, now_ist().date())
 
 def replay():
     feed = YFinanceFeed()

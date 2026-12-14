@@ -16,12 +16,13 @@ def day_bars(kind, day=dt.date(2026, 12, 11), seed=1):
         rows.append((o, max(o, p) + .3, min(o, p) - .3, p, vol * rng.uniform(.8, 1.2)))
     return pd.DataFrame(rows, index=idx, columns=["Open", "High", "Low", "Close", "Volume"])
 
-for kind in ["up", "down", "flat"]:
-    df = day_bars(kind); ses = Session(df.index[0].date()); msgs = []
-    for m in range(9 * 60 + 31, 15 * 60 + 16):
-        now = dt.datetime.combine(df.index[0].date(), dt.time(m // 60, m % 60), IST)
-        b = {"TEST": df[df.index + pd.Timedelta(minutes=1) <= now]}
-        new, closed = ses.step(now, b, 0.0)
-        msgs += [("NEW", s.side, s.time[11:16], round(s.entry, 1), round(s.sl, 1), round(s.target, 1), s.qty, round(s.cost_r, 2)) for s in new]
-        msgs += [("CLOSED", s.status, round(s.net_r, 2), round(s.net_pnl)) for s in closed]
-    print(kind, msgs, "|", stats(ses.closed))
+if __name__ == "__main__":
+    for kind in ["up", "down", "flat"]:
+        df = day_bars(kind); ses = Session(df.index[0].date()); msgs = []
+        for m in range(9 * 60 + 31, 15 * 60 + 16):
+            now = dt.datetime.combine(df.index[0].date(), dt.time(m // 60, m % 60), IST)
+            b = {"TEST": df[df.index + pd.Timedelta(minutes=1) <= now]}
+            new, closed = ses.step(now, b, 0.0)
+            msgs += [("NEW", s.side, s.time[11:16], round(s.entry, 1), round(s.sl, 1), round(s.target, 1), s.qty, round(s.cost_r, 2)) for s in new]
+            msgs += [("CLOSED", s.status, round(s.net_r, 2), round(s.net_pnl)) for s in closed]
+        print(kind, msgs, "|", stats(ses.closed))

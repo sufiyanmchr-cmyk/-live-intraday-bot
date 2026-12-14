@@ -1,0 +1,35 @@
+name: watchdog
+on:
+  schedule:
+    - cron: "15 4 * * 1-5"      # 9:45 AM IST: did the scanner start?
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that today's scanner run exists and is healthy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          TODAY=$(date -u +%F)
+          ROW=$(gh run list --repo "${{ github.repository }}" --workflow live.yml --limit 15 \
+                --json createdAt,status,conclusion \
+                --jq "[.[] | select(.createdAt | startswith(\"$TODAY\"))][0] | if . == null then \"none\" else \"\(.status)|\(.conclusion)\" end")
+          echo "Scanner run today: $ROW"
+          MSG=""
+          case "$ROW" in
+            none)                         MSG="Scanner did NOT start today. Open the Actions tab and run live-intraday manually." ;;
+            queued*|waiting*|pending*)    MSG="Scanner is queued but has not started. GitHub is delayed; consider running it manually." ;;
+            completed\|failure*|completed\|cancelled*|completed\|timed_out*) MSG="Scanner stopped early today (${ROW}). Open the Actions tab and check the log, then re-run." ;;
+          esac
+          if [ -n "$MSG" ] && [ -n "$TG_TOKEN" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+              -d chat_id="${TG_CHAT_ID}" --data-urlencode text="⚠️ ${MSG}" > /dev/null
+            echo "Alert sent."
+          fi

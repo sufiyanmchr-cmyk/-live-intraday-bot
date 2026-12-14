@@ -42,5 +42,8 @@ UNIVERSE = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN", "AXISBAN
             "TATASTEEL", "NTPC", "POWERGRID", "ONGC", "COALINDIA", "ADANIPORTS", "JSWSTEEL",
             "M&M", "WIPRO", "HCLTECH", "TECHM", "ULTRACEMCO", "TITAN", "ASIANPAINT", "INDUSINDBK"]
 
+CHASE_R = 0.15              # alert says: skip if price already moved this far (in R) past the entry
+MAX_CONSEC_ERRORS = 5       # warn me after this many failed data cycles in a row
+DATA_DIR = "data"           # daily 1-minute candles are archived here
 LOG_FILE = "signals_log.csv"
 STATE_FILE = "state.json"
